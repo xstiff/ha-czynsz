@@ -68,3 +68,15 @@ def test_safe_base_url_rejects_foreign_or_insecure():
 def test_iban_not_exposed(tmd):
     account = build(tmd)
     assert not hasattr(account, "iban")
+
+
+def test_null_responses_do_not_crash():
+    """Portal zwraca `null` dla roku bez wpisów (np. nowy rok) — parsery nie mogą się wywrócić."""
+    from czynsz.models import AccountData
+    from czynsz.parsers import parse_communities, parse_current_charges, parse_ledger, parse_settlements
+    assert parse_ledger(None) == ([], [])
+    assert parse_communities(None) == []
+    account = AccountData(wid=7, address="x")
+    parse_current_charges(None, account)
+    parse_settlements(None, account)
+    assert account.monthly_components == {} and account.upcoming == []

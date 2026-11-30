@@ -29,9 +29,14 @@ def _date(value: Any) -> date | None:
         return None
 
 
-def parse_communities(raw: list) -> list[Community]:
+def _as_list(raw: Any) -> list:
+    """Portal zwraca `null` (np. dla roku bez wpisów w kartotece) — traktujemy jak pustą listę."""
+    return raw if isinstance(raw, list) else []
+
+
+def parse_communities(raw: list | None) -> list[Community]:
     result = []
-    for owner in raw:
+    for owner in _as_list(raw):
         for wm in _children(owner):
             d = _data(wm)
             years = [y for y in d[2:4] if isinstance(y, int)]
@@ -42,8 +47,9 @@ def parse_communities(raw: list) -> list[Community]:
     return result
 
 
-def parse_current_charges(raw: list, account: AccountData) -> None:
+def parse_current_charges(raw: list | None, account: AccountData) -> None:
     """`ObciazeniaBiezace`: `[klucz, od, NTId, [[klucz, id, nazwa, kwota, null], …]]`."""
+    raw = _as_list(raw)
     if not raw:
         return
     root = raw[0]
@@ -55,12 +61,12 @@ def parse_current_charges(raw: list, account: AccountData) -> None:
     account.monthly_components = components
 
 
-def parse_settlements(raw: list, account: AccountData) -> None:
+def parse_settlements(raw: list | None, account: AccountData) -> None:
     """`Rozliczenia`: konta bankowe z saldem i nadchodzącymi płatnościami."""
     balance = 0.0
     upcoming: list[tuple[date, float]] = []
     last_payment = last_booking = None
-    for root in raw:
+    for root in _as_list(raw):
         for acc in _children(root):
             # [konto, ?, saldo dziś, suma nadchodzących, ostatnia wpłata, [nazwy], ostatnie księgowanie]
             d = _data(acc)
@@ -77,14 +83,14 @@ def parse_settlements(raw: list, account: AccountData) -> None:
     account.last_booking = last_booking
 
 
-def parse_ledger(raw: list) -> tuple[list[Document], list[Payment]]:
+def parse_ledger(raw: list | None) -> tuple[list[Document], list[Payment]]:
     """`RozliczeniaSzczegolowe`: miesiące `[klucz, miesiąc, obciążenia, ?, wpłaty, …, null]`.
 
     Obciążenie: `[termin, tytuł, kwota, NTId, rId, ?, dtId]`, wpłata: `[data, kwota, opis]`.
     """
     documents: list[Document] = []
     payments: list[Payment] = []
-    for month_node in raw:
+    for month_node in _as_list(raw):
         d = _data(month_node)
         month = _date(d[0])
         if month is None:
