@@ -125,6 +125,12 @@ class TmdClient:
             account = AccountData(wid=wm.wid, address=wm.address)
             parse_current_charges(await self._call("/app/api/ObciazeniaBiezace", wm.wid), account)
             parse_settlements(await self._call("/app/api/Rozliczenia", wm.wid), account)
+            # Dane lokali (liczniki, powierzchnia) — na razie tylko do diagnostyki; błąd nie może
+            # zepsuć reszty synchronizacji.
+            try:
+                await self._call("/app/api/DaneLokali", wm.wid)
+            except TmdError as err:
+                _LOGGER.debug("DaneLokali niedostępne: %s", err)
             for year in wm.years:
                 docs, pays = parse_ledger(await self._call("/app/api/RozliczeniaSzczegolowe", {"WId": wm.wid, "Rok": year}))
                 account.documents.extend(docs)

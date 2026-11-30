@@ -40,6 +40,7 @@ def mock_api(aioclient_mock, tmd: dict) -> None:
     aioclient_mock.post(f"{SERVER}/app/api/ObciazeniaBiezace", json=tmd["ObciazeniaBiezace"])
     aioclient_mock.post(f"{SERVER}/app/api/Rozliczenia", json=tmd["Rozliczenia"])
     aioclient_mock.post(f"{SERVER}/app/api/RozliczeniaSzczegolowe", json=tmd["RozliczeniaSzczegolowe"])
+    aioclient_mock.post(f"{SERVER}/app/api/DaneLokali", json=tmd.get("DaneLokali", []))
 
 
 def make_entry(hass: HomeAssistant) -> MockConfigEntry:
