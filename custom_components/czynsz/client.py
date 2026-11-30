@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 import aiohttp
 
 from .models import AccountData
-from .parsers import parse_communities, parse_current_charges, parse_ledger, parse_settlements
+from .parsers import parse_communities, parse_current_charges, parse_ledger, parse_settlements, parse_unit_data
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -125,10 +125,9 @@ class TmdClient:
             account = AccountData(wid=wm.wid, address=wm.address)
             parse_current_charges(await self._call("/app/api/ObciazeniaBiezace", wm.wid), account)
             parse_settlements(await self._call("/app/api/Rozliczenia", wm.wid), account)
-            # Dane lokali (liczniki, powierzchnia) — na razie tylko do diagnostyki; błąd nie może
-            # zepsuć reszty synchronizacji.
+            # Dane lokali (liczniki, powierzchnia, liczba osób) — błąd nie może zepsuć reszty synchronizacji.
             try:
-                await self._call("/app/api/DaneLokali", wm.wid)
+                parse_unit_data(await self._call("/app/api/DaneLokali", wm.wid), account)
             except TmdError as err:
                 _LOGGER.debug("DaneLokali niedostępne: %s", err)
             for year in wm.years:

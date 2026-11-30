@@ -80,3 +80,17 @@ def test_null_responses_do_not_crash():
     parse_current_charges(None, account)
     parse_settlements(None, account)
     assert account.monthly_components == {} and account.upcoming == []
+
+
+def test_unit_data(tmd):
+    from czynsz.models import AccountData
+    from czynsz.parsers import parse_unit_data
+    account = AccountData(wid=7, address="x")
+    parse_unit_data(tmd["DaneLokali"], account)
+    assert account.area == 48.5
+    assert account.residents == 3  # najnowszy okres
+    assert [(m.kind, m.value) for m in account.meters] == [("ZW", 12.345), ("CW", 4.5), ("CO", 101.2)]
+    assert account.meters[0].since == date(2026, 3, 1)
+    empty = AccountData(wid=7, address="x")
+    parse_unit_data(None, empty)
+    assert empty.meters == [] and empty.area is None

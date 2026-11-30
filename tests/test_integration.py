@@ -103,6 +103,10 @@ async def test_sensors_and_settlement_event(hass: HomeAssistant, aioclient_mock,
     assert fee.attributes["skladniki"]["Fundusz remontowy"] == 30.0
     assert hass.states.get("sensor.czynsz_do_zaplaty").state == "381.5"
     assert hass.states.get("sensor.czynsz_saldo").state == "20.0"
+    zw = [st for st in hass.states.async_all("sensor") if st.attributes.get("nazwa") == "ZW M1-ZW"]
+    assert zw and zw[0].state == "12.345" and zw[0].attributes["unit_of_measurement"] == "m³"
+    co = [st for st in hass.states.async_all("sensor") if st.attributes.get("nazwa") == "CO M1-CO"]
+    assert co and co[0].state == "101.2"
     assert hass.states.get("sensor.czynsz_termin_platnosci").state == "2026-10-15"
     last = hass.states.get("sensor.czynsz_ostatnie_rozliczenie")
     assert last.state == "20.0"

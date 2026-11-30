@@ -45,6 +45,17 @@ class Community:
 
 
 @dataclass(slots=True)
+class Meter:
+    """Licznik lokalu z `DaneLokali` (ZW/CW = woda m³, CO = ogrzewanie)."""
+
+    id: int
+    kind: str
+    name: str
+    value: float
+    since: date | None
+
+
+@dataclass(slots=True)
 class AccountData:
     wid: int
     address: str
@@ -56,6 +67,9 @@ class AccountData:
     last_booking: date | None = None
     documents: list[Document] = field(default_factory=list)  # od najnowszych
     payments: list[Payment] = field(default_factory=list)  # od najnowszych
+    meters: list[Meter] = field(default_factory=list)
+    area: float | None = None  # powierzchnia lokalu, m²
+    residents: int | None = None  # liczba osób
 
     @property
     def monthly_total(self) -> float:

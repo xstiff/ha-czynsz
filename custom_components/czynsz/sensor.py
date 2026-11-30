@@ -1,4 +1,4 @@
-"""Sensory czynszu: opłata miesięczna, do zapłaty, saldo, termin, ostatnie rozliczenie."""
+"""Sensory czynszu: opłaty, saldo, termin, rozliczenia oraz liczniki i dane lokalu."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
+from homeassistant.const import EntityCategory, UnitOfArea, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -93,14 +94,50 @@ SENSORS: tuple[CzynszSensorDescription, ...] = (
 )
 
 
+UNIT_SENSORS: tuple[CzynszSensorDescription, ...] = (
+    CzynszSensorDescription(
+        key="powierzchnia", name="Powierzchnia lokalu", icon="mdi:floor-plan",
+        native_unit_of_measurement=UnitOfArea.SQUARE_METERS, entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda a: a.area,
+    ),
+    CzynszSensorDescription(
+        key="liczba_osob", name="Liczba osób", icon="mdi:account-group",
+        entity_category=EntityCategory.DIAGNOSTIC, value_fn=lambda a: a.residents,
+    ),
+)
+
+_METER_LOOK = {
+    "ZW": ("Zimna woda", "mdi:water", SensorDeviceClass.WATER, UnitOfVolume.CUBIC_METERS),
+    "CW": ("Ciepła woda", "mdi:water-thermometer", SensorDeviceClass.WATER, UnitOfVolume.CUBIC_METERS),
+    "CO": ("Ogrzewanie", "mdi:radiator", None, None),
+}
+
+
+def _meter_description(meter_id: int, kind: str) -> CzynszSensorDescription:
+    label, icon, device_class, unit = _METER_LOOK.get(kind, (kind, "mdi:counter", None, None))
+
+    def _find(acc: AccountData):
+        return next((m for m in acc.meters if m.id == meter_id), None)
+
+    return CzynszSensorDescription(
+        key=f"licznik_{meter_id}", name=f"Licznik {kind} ({label})", icon=icon,
+        device_class=device_class, native_unit_of_measurement=unit, state_class=SensorStateClass.TOTAL_INCREASING,
+        suggested_display_precision=3 if unit else 1,
+        value_fn=lambda a: (m.value if (m := _find(a)) else None),
+        attrs_fn=lambda a: ({"odczyt_od": _iso(m.since), "nazwa": m.name} if (m := _find(a)) else {}),
+    )
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: CzynszConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
     single = len(coordinator.data) == 1
-    async_add_entities(
-        CzynszSensor(coordinator, wid, desc, single) for wid in coordinator.data for desc in SENSORS
-    )
+    entities: list[CzynszSensor] = []
+    for wid, account in coordinator.data.items():
+        descs = list(SENSORS) + list(UNIT_SENSORS) + [_meter_description(m.id, m.kind) for m in account.meters]
+        entities += [CzynszSensor(coordinator, wid, desc, single) for desc in descs]
+    async_add_entities(entities)
 
 
 class CzynszSensor(CoordinatorEntity[CzynszCoordinator], SensorEntity):

@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from .models import AccountData, Community, Document, Payment
+from .models import AccountData, Community, Document, Meter, Payment
 
 
 def _children(node: list) -> list[list]:
@@ -103,3 +103,34 @@ def parse_ledger(raw: list | None) -> tuple[list[Document], list[Payment]]:
     documents.sort(key=lambda doc: (doc.month, doc.due or doc.month), reverse=True)
     payments.sort(key=lambda p: p.day, reverse=True)
     return documents, payments
+
+
+def parse_unit_data(raw: list | None, account: AccountData) -> None:
+    """`DaneLokali`: lokale `[k, id, nr, [grupy]]`; grupa `[k, typ, ?, [pozycje]]`,
+    pozycja `[k, id, nazwa, jedn., [okresy]]`, okres `[k, od, do, wartość, ?, ?]`.
+
+    Typ `L` = liczniki (nazwa „ZW M33-ZW”), `D` = dane (powierzchnia, liczba osób), `S` = udział.
+    Bierzemy wartość z okresu o najpóźniejszej dacie „od”.
+    """
+    meters: list[Meter] = []
+    for unit in _as_list(raw):
+        for group in _children(unit):
+            gtype = (_data(group) or [None])[0]
+            for item in _children(group):
+                d = _data(item)
+                if len(d) < 2:
+                    continue
+                periods = [_data(p) for p in _children(item)]
+                periods = [p for p in periods if len(p) >= 3 and isinstance(p[2], (int, float))]
+                if not periods:
+                    continue
+                latest = max(periods, key=lambda p: _date(p[0]) or date.min)
+                name = str(d[1] or "").strip()
+                if gtype == "L":
+                    meters.append(Meter(id=int(d[0]), kind=(name.split() or ["?"])[0].upper(), name=name,
+                                        value=float(latest[2]), since=_date(latest[0])))
+                elif gtype == "D" and name.casefold().startswith("powierzchnia"):
+                    account.area = float(latest[2])
+                elif gtype == "D" and "osób" in name.casefold():
+                    account.residents = int(latest[2])
+    account.meters = meters
